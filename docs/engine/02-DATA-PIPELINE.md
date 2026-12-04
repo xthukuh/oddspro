@@ -199,6 +199,19 @@ past-kickoff fixtures within `RESULTS_MAX_AGE_DAYS` (7) - stuck upstream `NS`/`P
 zombies older than that are retired from the poll set (a reschedule moves kickoff forward
 and the fixture re-enters naturally).
 
+**Results are fetched by date, not by id (2026-12-04).** The paid plan lapsed and the
+Free plan (100 requests/day) rejects `/fixtures?ids=` ("Free plans do not have access to
+the Ids parameter."), which stopped every settlement from 2026-11-05. The refresh now
+groups the pending fixtures by EAT kickoff date and fetches `/fixtures?date=` for the due
+dates only; one request returns every fixture of that day with status and scores. The
+pure planner `src/db/results-rules.js` decides what is due: a date must hold a fixture
+that kicked off at least `RESULTS_RIPE_MINUTES` (120) ago, today/yesterday refetch at most
+every `RESULTS_RECENT_MINUTES` (90), older dates every `RESULTS_OLD_MINUTES` (360), and a
+pass fetches at most `RESULTS_MAX_DATES_PER_PASS` (3), newest first. The last successful
+fetch per date lives in `meta.results_date_fetch`, written after each date so a quota
+halt never re-bills a finished one. Worst case is about 35 requests/day. `refetchFixtureIds`
+(`scripts/refetch-fixtures.js`) still uses `ids=` and only works on a paid plan.
+
 **Per-item isolation (2026-08-19 audit fix).** Fixture parsing/aggregation is delegated to
 the pure `src/apisports-fixtures.js` (`FixtureItem`, `_fixtureRows`, `buildFixtureItemRows`,
 offline-tested, mirroring `apisports-events.js`/`apisports-standings.js`): a malformed item

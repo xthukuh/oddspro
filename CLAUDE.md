@@ -202,7 +202,7 @@ client and server cannot drift.
 **Collection and the warehouse** (detail: `docs/engine/02-DATA-PIPELINE.md`)
 
 - `src/betpawa.js` / `src/betika.js` + `src/db/collector-rules.js` - the two bookmaker scrapers (browser-mimicking axios clients over undocumented public APIs, one standardized game record) plus the pure page-envelope classification that makes a truncated day impossible to mistake for a complete one, and `isVirtualCompetition`.
-- `src/apisports.js` + `src/apisports-fixtures.js` / `src/apisports-events.js` / `src/apisports-standings.js` + `src/db/rate-rules.js` - the API-Football client, its fetchers, tolerant per-item parsing and the quota/burst rules.
+- `src/apisports.js` + `src/apisports-fixtures.js` / `src/apisports-events.js` / `src/apisports-standings.js` + `src/db/rate-rules.js` - the API-Football client, its fetchers, tolerant per-item parsing and the quota/burst rules. `src/db/results-rules.js` plans the results refresh by kickoff DATE (the Free plan rejects `ids=`; chapter 02).
 - `src/db/connection.js` - the only knex instance (never raw mysql2); the session `time_zone` is pinned to +03:00 in `knexfile.js`.
 - `src/db/store.js` + `src/db/odds-diff.js` - odds persistence: match upsert, market diff, stale-market retention, the suspicious-empty-snapshot guard, and the odds-history write (`diffOddsChanges`) in the same transaction.
 - `src/odds-history.js` + `src/db/odds-history-rules.js` - the append-only odds change log and observation ledger, frozen target snapshots (opening / T-24h / T-3h / T-1h / closing, a cutoff into the log replayed on read), `GET /api/odds-history/:matchId`.
