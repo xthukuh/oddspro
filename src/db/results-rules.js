@@ -23,6 +23,11 @@ export const RESULTS_RIPE_MINUTES = 120;
 export const RESULTS_RECENT_MINUTES = 90;
 export const RESULTS_OLD_MINUTES = 360;
 export const RESULTS_MAX_DATES_PER_PASS = 3;
+// The Free plan also only serves dates from yesterday to tomorrow ("Free plans
+// do not have access to this date, try from 2026-12-03 to 2026-12-05.", live
+// 2026-12-04). Older dates are never planned: their requests can only fail, and
+// one failure used to abort the pass before the settle UPDATE ran.
+export const RESULTS_OLDEST_DAY_OFFSET = -1;
 // Memo entries older than this are dropped (the refresh window is 7 days).
 export const RESULTS_MEMO_KEEP_DAYS = 8;
 
@@ -52,13 +57,17 @@ export function planResultDates({
     recentMinutes = RESULTS_RECENT_MINUTES,
     oldMinutes = RESULTS_OLD_MINUTES,
     maxDates = RESULTS_MAX_DATES_PER_PASS,
+    oldestOffset = RESULTS_OLDEST_DAY_OFFSET,
 }) {
     const yesterday = shiftDay(today, -1);
+    // null offset = no window (a paid plan); otherwise skip anything older
+    const oldest = oldestOffset == null ? null : shiftDay(today, oldestOffset);
     const memo = lastFetch && typeof lastFetch === 'object' ? lastFetch : {};
     const due = [];
     for (const row of rows || []) {
         const d = String(row?.d ?? '');
         if (!ISO_DAY.test(d) || !(Number(row.ripe) > 0)) continue;
+        if (oldest != null && d < oldest) continue;
         const recent = yesterday != null && d >= yesterday;
         const intervalMs = (recent ? recentMinutes : oldMinutes) * 60_000;
         const last = Number(memo[d]);

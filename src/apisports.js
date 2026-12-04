@@ -191,14 +191,23 @@ export async function settleApisportsResults() {
 
     // Sequential, and the memo is written after EACH success, so a quota-floor
     // halt part-way keeps the dates already fetched from being re-billed.
+    // A failed fetch stops further fetches but NOT the settle below: the dates
+    // already saved still settle, and the error is rethrown at the end so the
+    // run is still recorded as partial.
     let refreshed = 0;
     let memo = lastFetch;
+    let fetchError = null;
     for (const d of dates) {
-        const items = await _get('/fixtures', { date: d, timezone: TIMEZONE });
-        const counts = await _saveFixtureItems(items);
-        refreshed += counts.fixtures;
-        memo = nextResultsMemo(memo, [d], Date.now(), clock.today);
-        await setMeta(RESULTS_MEMO_KEY, memo);
+        try {
+            const items = await _get('/fixtures', { date: d, timezone: TIMEZONE });
+            const counts = await _saveFixtureItems(items);
+            refreshed += counts.fixtures;
+            memo = nextResultsMemo(memo, [d], Date.now(), clock.today);
+            await setMeta(RESULTS_MEMO_KEY, memo);
+        } catch (e) {
+            fetchError = e;
+            break;
+        }
     }
 
     // Settle linked matches from final fixtures (fixtures are canonical):
@@ -257,6 +266,8 @@ export async function settleApisportsResults() {
          WHERE m.completed_at IS NULL
            AND COALESCE(f.kickoff, m.start_time) < NOW() - INTERVAL 4 HOUR`
     );
+
+    if (fetchError) throw fetchError;
 
     return {
         refreshed,

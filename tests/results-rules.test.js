@@ -36,17 +36,24 @@ test('recent dates refetch after RECENT minutes, older after OLD minutes', () =>
     const atRecent = NOW - RESULTS_RECENT_MINUTES * MIN;
     const lastFetch = { '2026-12-04': justUnderRecent, '2026-12-03': atRecent, '2026-11-30': atRecent };
     // today too fresh, yesterday due, old date not due yet (needs OLD minutes)
-    assert.deepEqual(planResultDates({ rows, lastFetch, nowMs: NOW, today: '2026-12-04' }), ['2026-12-03']);
+    assert.deepEqual(planResultDates({ rows, lastFetch, nowMs: NOW, today: '2026-12-04', oldestOffset: null }), ['2026-12-03']);
     lastFetch['2026-11-30'] = NOW - RESULTS_OLD_MINUTES * MIN;
-    assert.deepEqual(planResultDates({ rows, lastFetch, nowMs: NOW, today: '2026-12-04' }), ['2026-12-03', '2026-11-30']);
+    assert.deepEqual(planResultDates({ rows, lastFetch, nowMs: NOW, today: '2026-12-04', oldestOffset: null }), ['2026-12-03', '2026-11-30']);
 });
 
 test('never-fetched dates are due, newest first, capped per pass', () => {
     const rows = ['2026-11-28', '2026-12-02', '2026-12-04', '2026-11-30', '2026-12-03']
         .map(d => ({ d, pending: 1, ripe: 1 }));
-    const out = planResultDates({ rows, lastFetch: null, nowMs: NOW, today: '2026-12-04' });
+    const out = planResultDates({ rows, lastFetch: null, nowMs: NOW, today: '2026-12-04', oldestOffset: null });
     assert.equal(out.length, RESULTS_MAX_DATES_PER_PASS);
     assert.deepEqual(out, ['2026-12-04', '2026-12-03', '2026-12-02']);
+});
+
+test('default window is the Free plan one: nothing older than yesterday', () => {
+    // live 2026-12-04: "try from 2026-12-03 to 2026-12-05"
+    const rows = ['2026-11-28', '2026-11-29', '2026-12-01', '2026-12-02', '2026-12-03']
+        .map(d => ({ d, pending: 9, ripe: 9 }));
+    assert.deepEqual(planResultDates({ rows, lastFetch: {}, nowMs: NOW, today: '2026-12-04' }), ['2026-12-03']);
 });
 
 test('garbage rows and memo values are ignored, not thrown on', () => {
