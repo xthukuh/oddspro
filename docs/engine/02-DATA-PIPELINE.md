@@ -209,7 +209,12 @@ that kicked off at least `RESULTS_RIPE_MINUTES` (120) ago, today/yesterday refet
 every `RESULTS_RECENT_MINUTES` (90), older dates every `RESULTS_OLD_MINUTES` (360), and a
 pass fetches at most `RESULTS_MAX_DATES_PER_PASS` (3), newest first. The last successful
 fetch per date lives in `meta.results_date_fetch`, written after each date so a quota
-halt never re-bills a finished one. Worst case is about 35 requests/day. `refetchFixtureIds`
+halt never re-bills a finished one. The Free plan also serves only yesterday..tomorrow
+(`RESULTS_OLDEST_DAY_OFFSET` = -1), so older dates are never planned: a fixture that is
+not settled by the end of the next day stays unsettled while on Free, and its matches
+complete through the 4h fallback. A failed date fetch stops further fetches but the settle
+UPDATE still runs; the error is rethrown afterwards so the run is still recorded as partial.
+Worst case is about 32 requests/day. `refetchFixtureIds`
 (`scripts/refetch-fixtures.js`) still uses `ids=` and only works on a paid plan.
 
 **Per-item isolation (2026-08-19 audit fix).** Fixture parsing/aggregation is delegated to
