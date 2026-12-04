@@ -209,13 +209,19 @@ that kicked off at least `RESULTS_RIPE_MINUTES` (120) ago, today/yesterday refet
 every `RESULTS_RECENT_MINUTES` (90), older dates every `RESULTS_OLD_MINUTES` (360), and a
 pass fetches at most `RESULTS_MAX_DATES_PER_PASS` (3), newest first. The last successful
 fetch per date lives in `meta.results_date_fetch`, written after each date so a quota
-halt never re-bills a finished one. The Free plan also serves only yesterday..tomorrow
-(`RESULTS_OLDEST_DAY_OFFSET` = -1), so older dates are never planned: a fixture that is
+halt never re-bills a finished one. The Free plan also serves only yesterday..tomorrow,
+so older dates are never planned (the window comes from the Admin -> Settings knob
+`APISPORTS_DATE_WINDOW_DAYS`, default 1; set it to 0 on a paid plan): a fixture that is
 not settled by the end of the next day stays unsettled while on Free, and its matches
 complete through the 4h fallback. A failed date fetch stops further fetches but the settle
 UPDATE still runs; the error is rethrown afterwards so the run is still recorded as partial.
 Worst case is about 32 requests/day. `refetchFixtureIds`
 (`scripts/refetch-fixtures.js`) still uses `ids=` and only works on a paid plan.
+
+**Fixture lists respect the same window.** `fetchApisportsFixtures` skips a date outside
+`APISPORTS_DATE_WINDOW_DAYS` without a request and returns `skipped: true`. The full sweep
+covers today..+`AUTO_FULL_DAYS` for odds, but on Free only today and tomorrow get canonical
+fixtures; the +2/+3 days used to fail every morning and still cost quota.
 
 **Per-item isolation (2026-08-19 audit fix).** Fixture parsing/aggregation is delegated to
 the pure `src/apisports-fixtures.js` (`FixtureItem`, `_fixtureRows`, `buildFixtureItemRows`,

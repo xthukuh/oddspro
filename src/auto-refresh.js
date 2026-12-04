@@ -12,9 +12,9 @@ import { settleUserSlips } from './user-slips.js';
 import { purgeExpiredAuth } from './auth.js';
 import { pruneTrackEvents } from './track.js';
 import {
-    parseDailyTime, eatDateKey, eatMinutesOfDay, isFullDue, isLightDue, trimLogTail, refreshOutcome,
+    parseDailyTime, eatDateKey, isFullDue, isLightDue, trimLogTail, refreshOutcome,
     shouldConsumeRefreshRequest, summarizeSteps, summarizeTimings, makeStepGuard, hasDataBearingSuccess, shouldStampFreshness,
-    hasOddsSaveData, fullSweepAttemptVerdict,
+    hasOddsSaveData, fullSweepAttemptVerdict, fullSweepStateFor,
 } from './db/auto-rules.js';
 import { parseOddsTiers, lightPassIdle } from './db/odds-refresh-rules.js';
 import { effective } from './settings.js';
@@ -549,14 +549,14 @@ let timer = null;
 let lastLightMs = 0;
 let lastFullKey = null;
 
-// Task 2 (2026-08-19 durability pass round 2): retry state for a failing full
-// sweep. fullAttempts counts attempts made for fullAttemptsDayKey (reset
-// whenever the EAT day changes); lastFullKey is now stamped ONLY when a sweep
-// finishes ok/partial-with-data (see the tick's onFinish below), not at
-// start, so a failed sweep no longer burns the whole EAT day outright - see
-// fullSweepAttemptVerdict (src/db/auto-rules.js) for the pure decision.
-let fullAttempts = 0;
-let fullAttemptsDayKey = null;
+// Full-sweep retry state lives in meta.full_sweep = { day, attempts, done }
+// (2026-12-04), not process memory: the live host's Passenger recycles the
+// app every few minutes, and the in-memory version both forgot attempts and
+// assumed "already done" on any restart past AUTO_FULL_AT. lastFullKey is
+// only a cache of a done day so finished days skip the meta read. A sweep
+// killed mid-run never reaches onFinish, so it counts as an attempt and the
+// next process retries, bounded by AUTO_FULL_MAX_ATTEMPTS.
+const FULL_SWEEP_META_KEY = 'full_sweep';
 let fullExhaustedLoggedKey = null; // avoid re-logging 'exhausted' every 30s tick
 
 // Start the scheduler: one coarse 30s tick decides what is due. Every tick
@@ -573,11 +573,11 @@ export function startAutoRefresh() {
     if (timer || !effective('AUTO_REFRESH_ENABLED')) return false;
     const fullAt = parseDailyTime(effective('AUTO_FULL_AT'));
     const now = Date.now();
-    // First light pass lands AUTO_LIGHT_MINUTES after boot; a (re)start
-    // already past AUTO_FULL_AT must not fire a surprise full sweep - that
-    // slot re-arms on the next EAT day.
+    // First light pass lands AUTO_LIGHT_MINUTES after boot. Whether today's
+    // full sweep already ran is read from meta on the first due tick, never
+    // assumed from the clock (see FULL_SWEEP_META_KEY).
     lastLightMs = now;
-    lastFullKey = fullAt != null && eatMinutesOfDay(now) >= fullAt ? eatDateKey(now) : null;
+    lastFullKey = null;
     // Async (consumePendingRefreshRequest awaits a meta read/write) - the
     // in-flight guard stops an overlapping tick from double-consuming a
     // pending request or racing startJob's slot check, and the outer
@@ -612,14 +612,15 @@ export function startAutoRefresh() {
                 // ok/partial-with-data - a failed attempt just consumes one
                 // of AUTO_FULL_MAX_ATTEMPTS and the next tick tries again.
                 const dayKey = eatDateKey(nowMs);
-                if (dayKey !== fullAttemptsDayKey) {
-                    fullAttemptsDayKey = dayKey;
-                    fullAttempts = 0;
-                }
+                const persisted = fullSweepStateFor(await getMeta(FULL_SWEEP_META_KEY), dayKey);
+                if (persisted.lastKey === dayKey) lastFullKey = dayKey; // cache: skip the read next tick
+                const attempts = persisted.attempts;
                 const maxAttempts = effective('AUTO_FULL_MAX_ATTEMPTS');
-                const verdict = fullSweepAttemptVerdict({ dayKey, lastKey: lastFullKey, attempts: fullAttempts, maxAttempts });
+                const verdict = fullSweepAttemptVerdict({ dayKey, lastKey: persisted.lastKey, attempts, maxAttempts });
                 if (verdict === 'run') {
-                    fullAttempts += 1;
+                    // Counted BEFORE the run: a process killed mid-sweep has
+                    // still spent the attempt.
+                    await setMeta(FULL_SWEEP_META_KEY, { day: dayKey, attempts: attempts + 1, done: false });
                     const fullDays = effective('AUTO_FULL_DAYS');
                     started = startJob({
                         mode: 'full',
@@ -640,6 +641,8 @@ export function startAutoRefresh() {
                             const outcome = refreshOutcome({ error: job.error, cancelRequested: job.cancelled, summary: job.summary });
                             if (outcome === 'ok' || (outcome === 'partial' && job.summary?.data_bearing_ok)) {
                                 lastFullKey = dayKey;
+                                setMeta(FULL_SWEEP_META_KEY, { day: dayKey, attempts: attempts + 1, done: true })
+                                    .catch(e => console.error('[auto] full_sweep meta write failed:', e?.message ?? e));
                             }
                             // Detection is a once-a-day job: it scans the whole run ledger, and a
                             // gap that matters is hours wide, so running it on the 10-minute light

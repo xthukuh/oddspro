@@ -255,6 +255,22 @@ export function shouldConsumeRefreshRequest(request, {
 //   'done'      - dayKey already has a completed (success/partial) sweep
 //   'exhausted' - maxAttempts already spent for dayKey with no completed sweep
 //   'run'       - go ahead and attempt the sweep (caller increments attempts)
+// Read the persisted full-sweep record (meta.full_sweep = { day, attempts,
+// done }) for dayKey. The record used to live only in process memory, and a
+// (re)start past AUTO_FULL_AT assumed the day was already done - on a host
+// where Passenger recycles the app every few minutes, every restart between
+// 05:00 and the sweep's first tick silently cancelled the day's sweep (none
+// ran from 2026-11-26 to 2026-12-04). A record for another day, or garbage,
+// reads as "nothing done, no attempts".
+export function fullSweepStateFor(state, dayKey) {
+    if (!state || typeof state !== 'object' || state.day !== dayKey) return { lastKey: null, attempts: 0 };
+    const n = Number(state.attempts);
+    return {
+        lastKey: state.done === true ? dayKey : null,
+        attempts: Number.isInteger(n) && n > 0 ? n : 0,
+    };
+}
+
 export function fullSweepAttemptVerdict({ dayKey, lastKey = null, attempts = 0, maxAttempts = 3 } = {}) {
     if (dayKey === lastKey) return 'done';
     if (maxAttempts > 0 && attempts >= maxAttempts) return 'exhausted';

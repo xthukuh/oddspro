@@ -10,7 +10,7 @@ import { isRetryableApiError } from './db/net-rules.js';
 import { buildEventRows } from './apisports-events.js';
 import { buildStandingRows } from './apisports-standings.js';
 import { buildFixtureItemRows } from './apisports-fixtures.js';
-import { planResultDates, nextResultsMemo, RESULTS_RIPE_MINUTES } from './db/results-rules.js';
+import { planResultDates, nextResultsMemo, apisportsDateAllowed, RESULTS_RIPE_MINUTES } from './db/results-rules.js';
 import { getMeta, setMeta } from './meta.js';
 import { PINNACLE_BOOKMAKER_ID } from './apisports-odds.js';
 
@@ -152,6 +152,14 @@ async function _saveFixtureItems(items) {
 // Fetch and store all fixtures for a date (canonical base records)
 export async function fetchApisportsFixtures(date_ = null) {
     const dt = _dtime(_date(date_)).substring(0, 10);
+    const today = _dtime(_date()).substring(0, 10);
+    const windowDays = effective('APISPORTS_DATE_WINDOW_DAYS');
+    if (!apisportsDateAllowed(dt, today, windowDays)) {
+        // Outside the plan's date window: the request could only fail (and
+        // still cost quota), so skip it. skipped=true lets callers say so.
+        console.debug(`API-Football ${dt} - skipped, outside the plan date window (+/-${windowDays}d of ${today})`);
+        return { leagues: 0, teams: 0, fixtures: 0, skipped: true, quota_remaining: apisportsQuotaRemaining() };
+    }
     console.debug(`API-Football ${dt} - Fetch fixtures...`);
     const items = await _get('/fixtures', { date: dt, timezone: TIMEZONE });
     console.debug(`API-Football ${dt} - Found ${items.length} fixtures...`);
@@ -185,7 +193,11 @@ export async function settleApisportsResults() {
     );
     const [[clock]] = await db.raw(`SELECT DATE_FORMAT(NOW(), '%Y-%m-%d') AS today`);
     const lastFetch = await getMeta(RESULTS_MEMO_KEY);
-    const dates = planResultDates({ rows: dateRows, lastFetch, nowMs: Date.now(), today: clock.today });
+    const windowDays = Number(effective('APISPORTS_DATE_WINDOW_DAYS'));
+    const dates = planResultDates({
+        rows: dateRows, lastFetch, nowMs: Date.now(), today: clock.today,
+        oldestOffset: windowDays > 0 ? -windowDays : null,
+    });
     const pendingTotal = dateRows.reduce((s, r) => s + Number(r.pending || 0), 0);
     console.debug(`API-Football - ${pendingTotal} unfinished past-kickoff fixtures over ${dateRows.length} dates; fetching ${dates.length} (${dates.join(', ') || 'none due'})...`);
 

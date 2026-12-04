@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    shiftDay, planResultDates, nextResultsMemo,
+    shiftDay, planResultDates, nextResultsMemo, apisportsDateAllowed,
     RESULTS_RECENT_MINUTES, RESULTS_OLD_MINUTES, RESULTS_MAX_DATES_PER_PASS,
 } from '../src/db/results-rules.js';
 
@@ -67,4 +67,15 @@ test('nextResultsMemo stamps fetched dates and prunes past the keep window', () 
     const prev = { '2026-11-20': 1, '2026-11-26': 2, '2026-12-03': 3, junk: 4 };
     const out = nextResultsMemo(prev, ['2026-12-04', '2026-12-03'], NOW, '2026-12-04');
     assert.deepEqual(out, { '2026-11-26': 2, '2026-12-03': NOW, '2026-12-04': NOW });
+});
+
+test('apisportsDateAllowed: Free window is yesterday..tomorrow, 0 means no limit', () => {
+    const today = '2026-12-04';
+    assert.equal(apisportsDateAllowed('2026-12-03', today, 1), true);
+    assert.equal(apisportsDateAllowed('2026-12-05', today, 1), true);
+    assert.equal(apisportsDateAllowed('2026-12-06', today, 1), false); // the +2 day the sweep kept failing on
+    assert.equal(apisportsDateAllowed('2026-12-02', today, 1), false);
+    assert.equal(apisportsDateAllowed('2026-12-31', today, 0), true);
+    assert.equal(apisportsDateAllowed('2026-12-31', today, null), true);
+    assert.equal(apisportsDateAllowed('2027-01-01', '2026-12-31', 1), true); // year edge
 });

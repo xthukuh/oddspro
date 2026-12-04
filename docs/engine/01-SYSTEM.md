@@ -158,11 +158,19 @@ the run finished ok, or partial with `summary.data_bearing_ok` true (`refreshOut
 total-error attempt leaves
 the "done today" marker untouched, so the next 30s tick retries - up to `AUTO_FULL_MAX_ATTEMPTS`
 (default 3) attempts per EAT day, the count resetting at the day boundary - before the
-scheduler waits for tomorrow; a mid-day restart still never fires a surprise sweep (the marker
-is pre-seeded to today's key at boot). The attempt bookkeeping is `fullAttempts`/
-`fullAttemptsDayKey`, reset the instant `eatDateKey` changes, and the pure
+scheduler waits for tomorrow. The pure
 `fullSweepAttemptVerdict({dayKey, lastKey, attempts, maxAttempts})` returns `'done'`,
 `'exhausted'` (logged once per day via `fullExhaustedLoggedKey`) or `'run'`.
+
+**The sweep record is persisted (2026-12-04).** The done marker and the attempt count live in
+`meta.full_sweep = { day, attempts, done }`, read through the pure `fullSweepStateFor`.
+They used to live in process memory, and a boot past `AUTO_FULL_AT` pre-seeded "done today".
+The live host's Passenger recycles the app every few minutes, so any restart between 05:00
+and the sweep's first tick silently cancelled the day's sweep: none ran from 2026-11-26 to
+2026-12-04. A restart now reads the record instead, so a process that boots at 05:05 still
+runs the day's sweep. The attempt is counted BEFORE the run, so a process killed mid-sweep
+still uses one attempt and the next process retries within the cap. `lastFullKey` survives
+only as an in-memory cache of a finished day, to skip the meta read.
 `DATA_BEARING_STEP_RE` is a PREFIX match, so it also covers the sweep's per-date labels like
 `betpawa odds 2026-08-20`.
 
@@ -898,6 +906,7 @@ cache.
 | `AUTO_FULL_AT` | `06:00` EAT | daily full sweep time; `off` disables |
 | `AUTO_FULL_DAYS` | 5 | how many days forward the full sweep covers |
 | `AUTO_FULL_MAX_ATTEMPTS` | 3 | same-EAT-day retries for a failed or partial sweep |
+| `APISPORTS_DATE_WINDOW_DAYS` | 1 | days either side of today API-Football serves by date (1 = Free plan); 0 = no limit |
 | `AUTO_LOG` / `AUTO_LOG_MAX_KB` | - | the self-truncating `logs/auto-refresh.log` |
 | `REFRESH_CACHE_MINUTES` | 5 | a manual refresh inside this window is answered "fresh" |
 | `ODDS_REFRESH_TIERS` | `90:0,360:30,1440:120,*:360` | light-pass kickoff-proximity backoff |
