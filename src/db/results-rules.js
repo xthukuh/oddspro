@@ -42,6 +42,17 @@ export function shiftDay(day, days) {
     return new Date(Date.UTC(y, m - 1, d) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+// Whether API-Football's plan serves `day` by date. windowDays = days either
+// side of today (1 = Free plan: yesterday..tomorrow); 0/null = no limit.
+export function apisportsDateAllowed(day, today, windowDays) {
+    const w = Number(windowDays);
+    if (!Number.isFinite(w) || w <= 0) return true;
+    const lo = shiftDay(today, -w);
+    const hi = shiftDay(today, w);
+    if (lo == null || hi == null || !ISO_DAY.test(String(day))) return true;
+    return day >= lo && day <= hi;
+}
+
 // Decide which kickoff dates to fetch this pass.
 //
 // Input:

@@ -8,6 +8,7 @@ import {
     shouldConsumeRefreshRequest, summarizeSteps, makeStepGuard, hasDataBearingSuccess, shouldStampFreshness,
     summarizeTimings, DATA_BEARING_STEP_RE,
     hasOddsSaveData, fullSweepAttemptVerdict,
+    fullSweepStateFor,
 } from '../src/db/auto-rules.js';
 
 // refreshOutcome (F3): classify a finished refresh job.
@@ -460,4 +461,19 @@ test('summarizeTimings reports sub-second steps, which light passes are made of'
 
 test('summarizeTimings keeps whole seconds for the long phases a sweep is made of', () => {
     assert.equal(summarizeTimings([{ step: 'deep stats', ok: true, ms: 3513000 }]), 'deep stats 3513s');
+});
+
+test('fullSweepStateFor reads the persisted record for the same EAT day only', () => {
+    assert.deepEqual(fullSweepStateFor({ day: '2026-12-04', attempts: 2, done: true }, '2026-12-04'), { lastKey: '2026-12-04', attempts: 2 });
+    assert.deepEqual(fullSweepStateFor({ day: '2026-12-04', attempts: 1, done: false }, '2026-12-04'), { lastKey: null, attempts: 1 });
+    // yesterday's record (done or not) never blocks today
+    assert.deepEqual(fullSweepStateFor({ day: '2026-12-03', attempts: 3, done: true }, '2026-12-04'), { lastKey: null, attempts: 0 });
+    // a restart with no record is NOT "already done" (the 2026-11-26..12-04 outage)
+    assert.deepEqual(fullSweepStateFor(null, '2026-12-04'), { lastKey: null, attempts: 0 });
+    assert.deepEqual(fullSweepStateFor({ day: '2026-12-04', attempts: 'x', done: 'yes' }, '2026-12-04'), { lastKey: null, attempts: 0 });
+});
+
+test('a persisted killed attempt still counts toward the cap', () => {
+    const s = fullSweepStateFor({ day: '2026-12-04', attempts: 3, done: false }, '2026-12-04');
+    assert.equal(fullSweepAttemptVerdict({ dayKey: '2026-12-04', lastKey: s.lastKey, attempts: s.attempts, maxAttempts: 3 }), 'exhausted');
 });

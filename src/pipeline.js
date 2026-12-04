@@ -111,7 +111,8 @@ export async function runStartPipeline(days_ahead_ = null, onStep = null, should
     for (const dt of dates) {
         await guardStep(`fixtures ${dt}`, async () => {
             const c = await fetchApisportsFixtures(dt);
-            console.debug(`[+] fixtures ${dt}: ${c.fixtures} fixtures, ${c.leagues} leagues, ${c.teams} teams upserted (quota remaining: ${c.quota_remaining}).`);
+            if (c.skipped) console.debug(`[=] fixtures ${dt}: skipped (outside the API-Football plan date window).`);
+            else console.debug(`[+] fixtures ${dt}: ${c.fixtures} fixtures, ${c.leagues} leagues, ${c.teams} teams upserted (quota remaining: ${c.quota_remaining}).`);
         });
     }
 
