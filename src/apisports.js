@@ -10,6 +10,8 @@ import { isRetryableApiError } from './db/net-rules.js';
 import { buildEventRows } from './apisports-events.js';
 import { buildStandingRows } from './apisports-standings.js';
 import { buildFixtureItemRows } from './apisports-fixtures.js';
+import { planResultDates, nextResultsMemo, RESULTS_RIPE_MINUTES } from './db/results-rules.js';
+import { getMeta, setMeta } from './meta.js';
 import { PINNACLE_BOOKMAKER_ID } from './apisports-odds.js';
 
 // Bookmaker times are EAT - fetch fixtures in the same wall-clock timezone
@@ -164,27 +166,40 @@ export async function fetchApisportsFixtures(date_ = null) {
 // reschedule moves the kickoff forward, so they drop out and re-enter naturally
 // once the new time passes. Mirrors STATS_GIVEUP_HOURS (give-up-polling policy).
 export const RESULTS_MAX_AGE_DAYS = 7;
+// meta key holding { 'YYYY-MM-DD': epochMs } of the last successful date fetch
+const RESULTS_MEMO_KEY = 'results_date_fetch';
 
 // Refresh unfinished past-kickoff fixtures; settle scores; mark matches completed.
 export async function settleApisportsResults() {
-    const pending = await db('fixtures')
-        .select('id')
-        .whereNotIn('status', TERMINAL_STATUSES)
-        .where('kickoff', '<', db.raw('NOW()'))
-        .where('kickoff', '>', db.raw('NOW() - INTERVAL ? DAY', [RESULTS_MAX_AGE_DAYS]));
-    console.debug(`API-Football - ${pending.length} unfinished past-kickoff fixtures to refresh...`);
+    // Grouped by EAT kickoff date (the session time_zone is pinned to +03:00):
+    // the refresh is one `/fixtures?date=` request per due date, because the
+    // Free plan rejects `ids=` (see src/db/results-rules.js for the budget).
+    const [dateRows] = await db.raw(
+        `SELECT DATE_FORMAT(kickoff, '%Y-%m-%d') AS d, COUNT(*) AS pending,
+                SUM(kickoff < NOW() - INTERVAL ? MINUTE) AS ripe
+         FROM fixtures
+         WHERE status NOT IN (${TERMINAL_STATUSES.map(() => '?').join(',')})
+           AND kickoff < NOW() AND kickoff > NOW() - INTERVAL ? DAY
+         GROUP BY d`,
+        [RESULTS_RIPE_MINUTES, ...TERMINAL_STATUSES, RESULTS_MAX_AGE_DAYS]
+    );
+    const [[clock]] = await db.raw(`SELECT DATE_FORMAT(NOW(), '%Y-%m-%d') AS today`);
+    const lastFetch = await getMeta(RESULTS_MEMO_KEY);
+    const dates = planResultDates({ rows: dateRows, lastFetch, nowMs: Date.now(), today: clock.today });
+    const pendingTotal = dateRows.reduce((s, r) => s + Number(r.pending || 0), 0);
+    console.debug(`API-Football - ${pendingTotal} unfinished past-kickoff fixtures over ${dateRows.length} dates; fetching ${dates.length} (${dates.join(', ') || 'none due'})...`);
 
-    // /fixtures?ids= accepts up to 20 ids per request
-    const groups = [];
-    for (let i = 0; i < pending.length; i += 20) {
-        groups.push(pending.slice(i, i + 20).map(r => r.id).join('-'));
-    }
+    // Sequential, and the memo is written after EACH success, so a quota-floor
+    // halt part-way keeps the dates already fetched from being re-billed.
     let refreshed = 0;
-    await _batch(groups, async ids => {
-        const items = await _get('/fixtures', { ids, timezone: TIMEZONE });
+    let memo = lastFetch;
+    for (const d of dates) {
+        const items = await _get('/fixtures', { date: d, timezone: TIMEZONE });
         const counts = await _saveFixtureItems(items);
         refreshed += counts.fixtures;
-    }, 2);
+        memo = nextResultsMemo(memo, [d], Date.now(), clock.today);
+        await setMeta(RESULTS_MEMO_KEY, memo);
+    }
 
     // Settle linked matches from final fixtures (fixtures are canonical):
     // copy authoritative scores + set the completed flag. The second-half
@@ -251,6 +266,7 @@ export async function settleApisportsResults() {
     };
 }
 
+// PAID PLAN ONLY: the Free plan rejects `ids=` (2026-12-04).
 // Force-refetch a specific set of API-Football fixture ids (e.g. the
 // half-time/full-time-inconsistent fixtures the settle guard now stores as
 // NULL for the second half - a manual re-poll sometimes finds API-Football
