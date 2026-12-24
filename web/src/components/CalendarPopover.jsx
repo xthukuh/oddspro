@@ -3,7 +3,8 @@ import { IconChevronLeft, IconChevronRight } from './icons.jsx';
 import { Z } from '../zLayers.js';
 
 // Custom month-grid date picker (replaces the native <input type=date>): noon-
-// anchored math dodges the UTC day-shift; out-of-range days are disabled;
+// anchored math dodges the UTC day-shift; out-of-range days and past days
+// without games (`emptyDays`, a Set or null) are disabled;
 // Clear -> All dates, Today -> today. Writes back through onPick(iso|'').
 
 const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -11,7 +12,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOStri
 const prevMonth = v => (v.m === 0 ? { y: v.y - 1, m: 11 } : { y: v.y, m: v.m - 1 });
 const nextMonth = v => (v.m === 11 ? { y: v.y + 1, m: 0 } : { y: v.y, m: v.m + 1 });
 
-export default function CalendarPopover({ date, today, min, max, onPick, onClose }) {
+export default function CalendarPopover({ date, today, min, max, emptyDays = null, onPick, onClose }) {
     const anchor = date ? new Date(`${date}T12:00:00`) : new Date(`${today}T12:00:00`);
     const [view, setView] = useState({ y: anchor.getFullYear(), m: anchor.getMonth() });
     useEffect(() => {
@@ -24,7 +25,8 @@ export default function CalendarPopover({ date, today, min, max, onPick, onClose
     const title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
     const cell = d => {
         const s = iso(d);
-        return { s, n: d.getDate(), inMonth: d.getMonth() === view.m, disabled: s < min || s > max, selected: s === date };
+        const empty = !!emptyDays?.has(s);
+        return { s, n: d.getDate(), inMonth: d.getMonth() === view.m, empty, disabled: empty || s < min || s > max, selected: s === date };
     };
     // Dismiss-on-tap-away is handled by the parent via useOutsideDismiss (a
     // backdrop <div> here is trapped by the nav's backdrop-filter - see
@@ -46,7 +48,7 @@ export default function CalendarPopover({ date, today, min, max, onPick, onClose
                 </div>
                 <div className="grid grid-cols-7 gap-0.5">
                     {days.map((d, i) => { const c = cell(d); return (
-                        <button key={i} disabled={c.disabled} onClick={() => { onPick(c.s); onClose(); }}
+                        <button key={i} disabled={c.disabled} title={c.empty ? 'No data for this day' : undefined} onClick={() => { onPick(c.s); onClose(); }}
                             className={`cursor-pointer h-10 rounded-lg text-sm tabular-nums ${c.selected ? 'bg-accent text-white font-semibold' : c.inMonth ? 'text-label hover:bg-accent-soft' : 'text-label-3 hover:bg-accent-soft'} disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-default`}>
                             {c.n}
                         </button>

@@ -1,5 +1,6 @@
 import { providerEnabled } from './provider-rules.js';
 import { effective } from '../settings.js';
+import { emptyPastDays } from './day-rules.js';
 import { db } from './connection.js';
 import { discoverMarketColumns, canonicalMarket, marketIdentity, isKnownMarketKey } from '../markets.js';
 import { h2hSummary, formatGoals } from './prematch-calc.js';
@@ -218,6 +219,21 @@ export async function columnCatalogFromMeta() {
     const stored = await getMeta('column_catalog');
     if (stored?.markets) { _setCatalogGates(stored.markets); return offered(stored); }
     return offered(await columnCatalog()); // first boot ever / meta empty: compute (writer will persist on its next ok)
+}
+
+// Past days on which the table shows nothing, for the calendar. Same rule as
+// queryRecords: linked matches only, dated by m.start_time. CURDATE() runs in
+// the +03:00-pinned session, so "past" means before today in EAT.
+export async function emptyRecordDays() {
+    const [[{ today }], rows] = await Promise.all([
+        db.select(db.raw("DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS today")),
+        db('matches as m')
+            .join('fixtures as f', 'f.id', 'm.fixture_id')
+            .where('m.start_time', '<', db.raw('CURDATE()'))
+            .groupBy('day')
+            .select(db.raw("DATE_FORMAT(m.start_time, '%Y-%m-%d') AS day")),
+    ]);
+    return { empty: emptyPastDays(rows.map(r => r.day), today) };
 }
 
 // Resolve a sort/filter key to an orderable SQL target, adding a LEFT JOIN

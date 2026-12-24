@@ -3,7 +3,7 @@ import compression from 'compression';
 import { existsSync, createReadStream, statSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { queryRecords, columnCatalogFromMeta, marketSelection, recordDetail } from './db/records.js';
+import { queryRecords, emptyRecordDays, columnCatalogFromMeta, marketSelection, recordDetail } from './db/records.js';
 import { rankedAllow, leanRecordsKey, leanRecordsBody } from './records-lean.js';
 import { startWarmKeeper, stopWarmKeeper, warmStatus } from './warm.js';
 import { hotpicksSummary, performanceSummary } from './hotpicks.js';
@@ -540,6 +540,16 @@ const apiCache = makeJsonCache({
 app.get('/api/columns', async (req, res, next) => {
     try {
         await apiCache.send(req, res, '/api/columns', () => columnCatalogFromMeta());
+    } catch (e) {
+        next(e);
+    }
+});
+
+// GET /api/empty-days - { empty: ['YYYY-MM-DD', ...] }: past days without a
+// single game, which the calendar grays out.
+app.get('/api/empty-days', async (req, res, next) => {
+    try {
+        await apiCache.send(req, res, '/api/empty-days', () => emptyRecordDays());
     } catch (e) {
         next(e);
     }
