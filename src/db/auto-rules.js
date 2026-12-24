@@ -1,8 +1,9 @@
-// Pure auto-refresh scheduling rules (zero imports so tests skip config/.env).
+// Pure auto-refresh scheduling rules (no config/.env/DB, so tests stay offline).
 // The scheduler (src/auto-refresh.js) ticks on a coarse interval and asks
 // these predicates what is due; all times are epoch ms so tests control the
 // clock. "Daily" means an EAT calendar day - the warehouse stores EAT
 // wall-clock datetimes and Nairobi has no DST, so a fixed offset is exact.
+import { PROVIDER_IDS } from './provider-rules.js';
 
 export const EAT_OFFSET_MS = 3 * 3600_000;
 
@@ -177,7 +178,7 @@ export function summarizeTimings(results, { top = 6, minMs = 100 } = {}) {
 // canonical fixtures ('fixtures 2026-08-20' in the full sweep) deliberately
 // stay excluded, since they are cheaply refetchable and not the view-once
 // asset this guarantee protects.
-export const DATA_BEARING_STEP_RE = /^(results|betpawa odds|betika odds)/;
+export const DATA_BEARING_STEP_RE = new RegExp(`^(results|${PROVIDER_IDS.map(id => `${id} odds`).join('|')})`);
 
 export function hasDataBearingSuccess(stepResults) {
     return Array.isArray(stepResults) && stepResults.some(r => r?.ok && DATA_BEARING_STEP_RE.test(r?.step));

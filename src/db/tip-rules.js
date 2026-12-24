@@ -13,6 +13,7 @@
 // aggregates enforce non-null FT scores and kickoff strictly before the
 // analyzed fixture's kickoff (the leak-free cutoff).
 import { canonicalMarket } from '../markets.js';
+import { PROVIDER_IDS } from './provider-rules.js';
 
 export const DEFAULT_TIP = {
     teamWindow: 7,       // rolling last-N games per team (vs other opponents)
@@ -284,7 +285,7 @@ export function bookIntegrity(prices, opts = {}) {
 export function selectFamilyBook(providers, keys, opts = {}) {
     const t = { ...DEFAULT_TIP, ...opts };
     const books = [];
-    for (const p of ['betpawa', 'betika']) {
+    for (const p of PROVIDER_IDS) {
         const m = providers?.[p];
         if (!m || !keys.every(k => Number(m[k]) > 1)) continue;
         const prices = keys.map(k => m[k]);
@@ -323,7 +324,7 @@ const _upper = s => String(s ?? '').trim().toUpperCase();
 // per key already folded in. No overround band - byte-compatible with the
 // pre-M3 _loadMarkets grouping.
 function _simpleGroup(providers, keys) {
-    for (const p of ['betpawa', 'betika']) {
+    for (const p of PROVIDER_IDS) {
         const m = providers[p];
         if (m && keys.every(k => Number(m[k]) > 1)) {
             return Object.fromEntries(keys.map(k => [k, Number(m[k])]));

@@ -1,24 +1,26 @@
-import { fetchBetpawaGames } from './betpawa.js';
-import { fetchBetikaGames } from './betika.js';
+import { fetchBetpawaGames, fetchBetpawaGamesByIds } from './betpawa.js';
+import { fetchBetikaGames, fetchBetikaGamesByIds } from './betika.js';
+import { PROVIDER_IDS, providerEnabled } from './db/provider-rules.js';
 import { effective } from './settings.js';
 
-// The one list of bookmakers odds are collected from. Betika sits behind the
-// ODDS_BETIKA_ENABLED setting (off since 2026-12-24: its firewall refuses the
-// scraper). Off = no request, no step, no failure; stored odds stay served.
-const PROVIDERS = [
-    { provider: 'betpawa', fetcher: fetchBetpawaGames },
-    { provider: 'betika', fetcher: fetchBetikaGames, setting: 'ODDS_BETIKA_ENABLED' },
-];
+// Each registered bookmaker's fetchers (src/db/provider-rules.js owns the list):
+//   day(date, excludeIds) -> games
+//   due(rows)             -> { games, failures } for just these stored matches
+const FETCHERS = {
+    betpawa: { day: fetchBetpawaGames, due: rows => fetchBetpawaGamesByIds(rows.map(r => r.provider_match_id)) },
+    betika: { day: fetchBetikaGames, due: fetchBetikaGamesByIds },
+};
 
+export function oddsProviderEnabled(id, read = effective) {
+    return providerEnabled(id, read);
+}
+
+// The enabled bookmakers, in priority order: [{ id, day, due }].
 export function oddsProviders(read = effective) {
-    return PROVIDERS.filter(p => !p.setting || Boolean(read(p.setting)));
+    return PROVIDER_IDS.filter(id => providerEnabled(id, read)).map(id => ({ id, ...FETCHERS[id] }));
 }
 
-export function oddsProviderEnabled(provider, read = effective) {
-    return oddsProviders(read).some(p => p.provider === provider);
-}
-
-// [provider, fetcher] pairs for the collection loops.
+// [provider, fetcher] pairs for the per-day collection loops.
 export function oddsFetchers(read = effective) {
-    return oddsProviders(read).map(p => [p.provider, p.fetcher]);
+    return oddsProviders(read).map(p => [p.id, p.day]);
 }

@@ -902,7 +902,7 @@ cache.
 
 | Knob | Default | Meaning |
 |---|---|---|
-| `ODDS_BETIKA_ENABLED` | off | collect Betika odds (live); off since 2026-12-24, BetPawa is then the only odds source |
+| `ODDS_BETIKA_ENABLED` | off | `.env` only: collect Betika odds and offer it as a provider; off since 2026-12-24, BetPawa is then the only odds source |
 | `AUTO_REFRESH_ENABLED` | on | `0` opts a host out of the in-process scheduler entirely (cron-only hosts) |
 | `AUTO_LIGHT_MINUTES` | 10 | light-pass cadence |
 | `AUTO_FULL_AT` | `06:00` EAT | daily full sweep time; `off` disables |

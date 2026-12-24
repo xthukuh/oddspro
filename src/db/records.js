@@ -1,3 +1,5 @@
+import { providerEnabled } from './provider-rules.js';
+import { effective } from '../settings.js';
 import { db } from './connection.js';
 import { discoverMarketColumns, canonicalMarket, marketIdentity, isKnownMarketKey } from '../markets.js';
 import { h2hSummary, formatGoals } from './prematch-calc.js';
@@ -209,10 +211,13 @@ export async function columnCatalog() {
 // _storeColumnCatalog). Every instance can serve THAT stored catalog instead
 // of repeating the scan, so /api/columns and the follower catalog warm both
 // call this rather than columnCatalog() directly.
+// A bookmaker that is switched off is dropped from `providers` here, at read
+// time, so no provider option ever offers it.
 export async function columnCatalogFromMeta() {
+    const offered = c => ({ ...c, providers: (c.providers ?? []).filter(id => providerEnabled(id, effective)) });
     const stored = await getMeta('column_catalog');
-    if (stored?.markets) { _setCatalogGates(stored.markets); return stored; }
-    return columnCatalog(); // first boot ever / meta empty: compute (writer will persist on its next ok)
+    if (stored?.markets) { _setCatalogGates(stored.markets); return offered(stored); }
+    return offered(await columnCatalog()); // first boot ever / meta empty: compute (writer will persist on its next ok)
 }
 
 // Resolve a sort/filter key to an orderable SQL target, adding a LEFT JOIN

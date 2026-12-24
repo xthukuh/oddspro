@@ -1,6 +1,5 @@
-import { fetchBetpawaGames } from './betpawa.js';
-import { fetchBetikaGames } from './betika.js';
-import { oddsProviderEnabled } from './odds-providers.js';
+import { oddsProviders } from './odds-providers.js';
+import { PROVIDER_IDS } from './db/provider-rules.js';
 import { fetchApisportsFixtures, settleApisportsResults, fetchApisportsStats, fetchApisportsStandings, fetchApisportsHistory, fetchApisportsPredictions } from './apisports.js';
 import { saveMatches, completedMatchIds } from './db/store.js';
 import { linkMatches } from './link.js';
@@ -52,13 +51,14 @@ import { haltRequested, HALT_FILE } from './halt.js';
         return;
     }
 
-    if (action === 'betpawa' || action === 'betika') {
-        if (!oddsProviderEnabled(action)) {
-            console.warn(`[!] ${action} is switched off (Admin -> Settings, ODDS_BETIKA_ENABLED).`);
+    if (PROVIDER_IDS.includes(action)) {
+        const provider = oddsProviders().find(p => p.id === action);
+        if (!provider) {
+            console.warn(`[!] ${action} is switched off (see src/db/provider-rules.js).`);
             return;
         }
         const exclude = await completedMatchIds(action, `${_dtime(_date(value)).substring(0, 10)} 00:00:00`);
-        const res = action === 'betpawa' ? await fetchBetpawaGames(value, exclude) : await fetchBetikaGames(value, exclude);
+        const res = await provider.day(value, exclude);
         console.debug(`Found ${res.length} games.`);
         const c = await saveMatches(res, { source: 'cli' });
         console.debug(`[+] ${action}: ${c.inserted} inserted, ${c.updated} updated, ${c.skipped} skipped (completed), ${c.markets} odds market rows saved.`);
@@ -74,7 +74,7 @@ import { haltRequested, HALT_FILE } from './halt.js';
     }
 
     if (action === 'link') {
-        await linkMatches(value === 'betpawa' || value === 'betika' ? value : null);
+        await linkMatches(PROVIDER_IDS.includes(value) ? value : null);
         return;
     }
 

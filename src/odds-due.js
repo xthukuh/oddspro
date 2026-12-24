@@ -1,9 +1,7 @@
 import { effective } from './settings.js';
 import { debugLog } from './utils.js';
 import { saveMatches } from './db/store.js';
-import { fetchBetpawaGamesByIds } from './betpawa.js';
-import { fetchBetikaGamesByIds } from './betika.js';
-import { oddsProviderEnabled } from './odds-providers.js';
+import { oddsProviderEnabled, oddsProviders } from './odds-providers.js';
 import { planDueQueue, TARGET_OFFSET_MIN } from './db/odds-history-rules.js';
 import { canonicalWindowMatches, dbNowMs, historyEnabled, lastObservations, materializeTargets } from './odds-history.js';
 
@@ -71,13 +69,11 @@ export async function runDueRefresh({ shouldStop = () => false } = {}) {
     const byId = new Map(candidates.map(c => [Number(c.id), c]));
     const picked = plan.due.map(d => byId.get(Number(d.id))).filter(Boolean);
     const summary = { due: plan.total, picked: picked.length, fetched: 0, saved: 0, failures: 0, changes: 0, stopped: false };
-    for (const provider of ['betpawa', 'betika']) {
+    for (const { id: provider, due } of oddsProviders()) {
         const rows = picked.filter(r => r.provider === provider);
         if (!rows.length) continue;
         if (shouldStop()) { summary.stopped = true; break; }
-        const res = provider === 'betpawa'
-            ? await fetchBetpawaGamesByIds(rows.map(r => r.provider_match_id))
-            : await fetchBetikaGamesByIds(rows);
+        const res = await due(rows);
         summary.fetched += res.games.length;
         summary.failures += res.failures;
         // One save per game so the lane can yield between matches; each save
