@@ -3,6 +3,7 @@ import { debugLog } from './utils.js';
 import { saveMatches } from './db/store.js';
 import { fetchBetpawaGamesByIds } from './betpawa.js';
 import { fetchBetikaGamesByIds } from './betika.js';
+import { oddsProviderEnabled } from './odds-providers.js';
 import { planDueQueue, TARGET_OFFSET_MIN } from './db/odds-history-rules.js';
 import { canonicalWindowMatches, dbNowMs, historyEnabled, lastObservations, materializeTargets } from './odds-history.js';
 
@@ -36,11 +37,13 @@ export function dueLaneEnabled() {
 // canonical kickoff and newest logged look. Virtual (simulated) competitions
 // are excluded from this lane only: they have no real-world target worth a
 // dedicated fetch and could flood it; blanket passes still log them.
+// A switched-off bookmaker's matches never take a due slot.
 async function dueCandidates(nowMs) {
-    const rows = await canonicalWindowMatches(nowMs, nowMs + LOOKAHEAD_MS, {
+    const all = await canonicalWindowMatches(nowMs, nowMs + LOOKAHEAD_MS, {
         columns: ['provider', 'provider_match_id', 'home_team_name', 'away_team_name', 'competition_name', 'category_name'],
         where: q => q.whereNull('m.completed_at').where('m.is_virtual', false),
     });
+    const rows = all.filter(r => oddsProviderEnabled(r.provider));
     const lastObs = await lastObservations(rows.map(r => r.id));
     return rows.map(r => ({ ...r, lastObsMs: lastObs.get(Number(r.id)) ?? null }));
 }

@@ -1,5 +1,6 @@
 import { fetchBetpawaGames } from './betpawa.js';
 import { fetchBetikaGames } from './betika.js';
+import { oddsProviderEnabled } from './odds-providers.js';
 import { fetchApisportsFixtures, settleApisportsResults, fetchApisportsStats, fetchApisportsStandings, fetchApisportsHistory, fetchApisportsPredictions } from './apisports.js';
 import { saveMatches, completedMatchIds } from './db/store.js';
 import { linkMatches } from './link.js';
@@ -52,6 +53,10 @@ import { haltRequested, HALT_FILE } from './halt.js';
     }
 
     if (action === 'betpawa' || action === 'betika') {
+        if (!oddsProviderEnabled(action)) {
+            console.warn(`[!] ${action} is switched off (Admin -> Settings, ODDS_BETIKA_ENABLED).`);
+            return;
+        }
         const exclude = await completedMatchIds(action, `${_dtime(_date(value)).substring(0, 10)} 00:00:00`);
         const res = action === 'betpawa' ? await fetchBetpawaGames(value, exclude) : await fetchBetikaGames(value, exclude);
         console.debug(`Found ${res.length} games.`);

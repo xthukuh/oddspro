@@ -1,5 +1,4 @@
-import { fetchBetpawaGames } from './betpawa.js';
-import { fetchBetikaGames } from './betika.js';
+import { oddsFetchers } from './odds-providers.js';
 import { fetchApisportsFixtures, settleApisportsResults, fetchApisportsStats, fetchApisportsStandings, fetchApisportsHistory, fetchApisportsPredictions, apisportsQuotaRemaining } from './apisports.js';
 import { saveMatches, completedMatchIds } from './db/store.js';
 import { linkMatches } from './link.js';
@@ -125,7 +124,7 @@ export async function runStartPipeline(days_ahead_ = null, onStep = null, should
     // own guarded unit. The exclusion query is recomputed per date INSIDE the
     // guard (cheap) rather than hoisted, so a failure there is isolated too
     // and can never abort the whole provider's date loop.
-    for (const [provider, fetcher] of [['betpawa', fetchBetpawaGames], ['betika', fetchBetikaGames]]) {
+    for (const [provider, fetcher] of oddsFetchers()) {
         for (const dt of dates) {
             await guardStep(`${provider} odds ${dt}`, async () => {
                 const exclude = await completedMatchIds(provider, `${dates[0]} 00:00:00`);
@@ -248,7 +247,7 @@ export async function runDateRefresh(date_, onStep = null, shouldCancel = null) 
         if (r) summary.settled = r.settled;
     }
 
-    for (const [provider, fetcher] of [['betpawa', fetchBetpawaGames], ['betika', fetchBetikaGames]]) {
+    for (const [provider, fetcher] of oddsFetchers()) {
         const res = await guardStep(`${provider} odds`, async () => {
             const exclude = await completedMatchIds(provider, `${dt} 00:00:00`);
             const c = await saveMatches(await fetcher(dt, exclude), { source: 'manual' });

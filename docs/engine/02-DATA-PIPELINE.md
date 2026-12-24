@@ -134,6 +134,11 @@ irreplaceable BetPawa odds, unfixed the whole time in the other provider. `dataP
 end-of-data (confirmed live, no ambiguity there unlike BetPawa), anything else is malformed
 - and Betika's pager now gets the same bounded retry the other two clients have.
 
+**Bookmaker switch (2026-12-24).** `src/odds-providers.js` is the one list of bookmakers
+odds are collected from; the light pass, full sweep, manual refresh, due lane and CLI all
+read it. `ODDS_BETIKA_ENABLED` (Admin -> Settings, live, default off) removes Betika: no
+request, no step, no failure. Stored Betika odds stay served.
+
 **Provider block (2026-12-24).** `src/db/block-rules.js`: when Betika answers with
 Cloudflare's block page, `src/betika.js` sends nothing more for 24 h, then one request
 checks again. The pause is `meta.betika_block` (`{ until }`), so restarts keep it; the
