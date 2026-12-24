@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    minuteRemaining, msToNextMinute, isRateLimitError, shouldRetryRateLimit,
+    dailyRemaining, minuteRemaining, msToNextMinute, isRateLimitError, shouldRetryRateLimit,
 } from '../src/db/rate-rules.js';
 
 // The exact live error that killed a history backfill (2026-07-09)
@@ -52,4 +52,11 @@ test('shouldRetryRateLimit bounds the retries (0-based attempt counter)', () => 
     assert.equal(shouldRetryRateLimit(LIVE_RATE_ERROR, 2), false);          // 2 retries max
     assert.equal(shouldRetryRateLimit(LIVE_RATE_ERROR, 0, 0), false);       // retries disabled
     assert.equal(shouldRetryRateLimit({ token: 'bad key' }, 0), false);     // non-rate error never retries
+});
+
+test('dailyRemaining: a count from an earlier UTC day never holds the floor', () => {
+    const synced = Date.parse('2026-12-23T02:06:00Z');
+    assert.equal(dailyRemaining(13, synced, Date.parse('2026-12-23T23:59:59Z')), 13);
+    assert.equal(dailyRemaining(13, synced, Date.parse('2026-12-24T00:00:00Z')), Infinity);
+    assert.equal(dailyRemaining(Infinity, null, synced), Infinity);
 });

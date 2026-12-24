@@ -19,6 +19,15 @@ export function minuteRemaining(headers) {
     return Number.isFinite(n) ? n : null;
 }
 
+// The daily quota resets at 00:00 UTC, but the tracked count only re-syncs from
+// a response - and the floor check blocks every request that could bring one.
+// So a count from an earlier UTC day is unknown again (Infinity), never a floor
+// hit: the first request of the new day re-syncs the truth.
+export function dailyRemaining(remaining, syncedMs, nowMs) {
+    const day = ms => Math.floor(ms / 86_400_000);
+    return syncedMs != null && day(nowMs) > day(syncedMs) ? Infinity : remaining;
+}
+
 // How long to sleep to land in the NEXT minute window (the budget resets on
 // the minute), padded so a clock-skewed server still sees the new window.
 export function msToNextMinute(now, padMs = 1000) {
