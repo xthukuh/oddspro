@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { fetchColumns, fetchMagicSort, fetchRecords, fetchRefreshStatus, startRefresh, fetchDailyVisitors, clearRecordDetails } from './api.js';
+import { fetchColumns, fetchEmptyDays, fetchMagicSort, fetchRecords, fetchRefreshStatus, startRefresh, fetchDailyVisitors, clearRecordDetails } from './api.js';
 import { startTracking, track, setTrackingSuspended } from './track.js';
 import { EV, onOff } from './trackEvents.js';
 import { shouldReloadForJob } from './freshness.js';
@@ -712,6 +712,12 @@ export default function App() {
     const TODAY = _today();
     const DAY_MS = 86400000;
     const MIN_DATE = '2026-07-05';
+    // Past days without games, grayed out in the calendar. Reloaded when the day
+    // rolls over; on failure nothing is grayed.
+    const [emptyDays, setEmptyDays] = useState(null);
+    useEffect(() => {
+        fetchEmptyDays().then(r => setEmptyDays(new Set(r.empty))).catch(() => {});
+    }, [TODAY]);
     // Guests browse up to today only (Phase 8) - the server enforces the same
     // ceiling (403 on future dates), this clamp is just the honest UI. Only
     // once session hydration settled: a stored sign-in must not flash a
@@ -1358,7 +1364,7 @@ export default function App() {
                         <IconChevronRight />
                     </button>
                     {showCal && (
-                        <CalendarPopover date={date} today={TODAY} min={MIN_DATE} max={MAX_DATE}
+                        <CalendarPopover date={date} today={TODAY} min={MIN_DATE} max={MAX_DATE} emptyDays={emptyDays}
                             onPick={d => navDate(d, 'date')} onClose={() => setShowCal(false)} />
                     )}
                 </div>

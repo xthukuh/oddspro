@@ -77,6 +77,11 @@ export async function fetchColumns() {
     return _get('/api/columns');
 }
 
+// Past days without games: { empty: ['YYYY-MM-DD', ...] }
+export async function fetchEmptyDays() {
+    return _get('/api/empty-days');
+}
+
 // Records for the whole selection (the table is unpaginated; sorting is
 // client-side - the server's stable default order is the input):
 //   date: 'YYYY-MM-DD' | 'all'; filters: [{key, op, value|col}]
