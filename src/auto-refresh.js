@@ -1,8 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { runStartPipeline, runDateRefresh } from './pipeline.js';
 import { settleApisportsResults } from './apisports.js';
-import { fetchBetpawaGames } from './betpawa.js';
-import { fetchBetikaGames } from './betika.js';
+import { oddsFetchers } from './odds-providers.js';
 import { saveMatches, oddsExcludeIds } from './db/store.js';
 import { db } from './db/connection.js';
 import { linkMatches } from './link.js';
@@ -389,7 +388,7 @@ export async function lightRefresh(onStep = null, shouldCancel = null) {
         // The single most valuable line in this task: a failure scraping ONE
         // provider must not prevent the OTHER from being scraped, so each
         // provider is its own guarded step.
-        for (const [provider, fetcher] of [['betpawa', fetchBetpawaGames], ['betika', fetchBetikaGames]]) {
+        for (const [provider, fetcher] of oddsFetchers()) {
             const res = await guardStep(`${provider} odds`, async () => {
                 const ex = await oddsExcludeIds(provider, `${today} 00:00:00`, { tiers, nowMs: Date.now() });
                 const c = await saveMatches(await fetcher(today, ex.ids), { source: 'light' });

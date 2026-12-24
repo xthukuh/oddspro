@@ -95,6 +95,7 @@ export const SETTINGS_CATALOG = [
     // Read once when the scheduler starts -> restart required.
     { key: 'AUTO_REFRESH_ENABLED', type: 'boolean', group: 'refresh', public: false, live: false, label: 'Auto-refresh scheduler', hint: 'Master switch for the in-process scheduler (light passes + daily full sweep). Restart to apply.' },
     { key: 'AUTO_FULL_AT', type: 'string', group: 'refresh', public: false, live: false, pattern: P_TIME, patternHint: 'HH:mm (EAT), off, or blank', label: 'Daily full sweep time', hint: 'EAT wall-clock time for the daily full pipeline; off/blank disables. Restart to apply.' },
+    { key: 'ODDS_BETIKA_ENABLED', type: 'boolean', group: 'refresh', public: false, live: true, label: 'Collect Betika odds', hint: 'Off = no request is sent to Betika and BetPawa is the only odds source. Odds already stored stay visible.' },
     // ---- Stalled-collection watchdog (scripts/collection-watchdog.js, cron-run
     // every ~15 min). Late-read at run time - no restart needed.
     { key: 'WATCHDOG_STALE_MINUTES', type: 'number', group: 'refresh', public: false, live: true, min: 1, unit: 'min', label: 'Watchdog: stale floor (busy)', hint: 'With fixtures scheduled nearby, flag collection stalled once odds are older than this.' },
