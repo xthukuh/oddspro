@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { effective } from './settings.js';
 import { _date, _dtime, _batch, _progress } from './utils.js';
 import { db } from './db/connection.js';
-import { minuteRemaining, msToNextMinute, shouldRetryRateLimit } from './db/rate-rules.js';
+import { dailyRemaining, minuteRemaining, msToNextMinute, shouldRetryRateLimit } from './db/rate-rules.js';
 import { withRetry } from './db/retry-rules.js';
 import { isRetryableApiError } from './db/net-rules.js';
 import { buildEventRows } from './apisports-events.js';
@@ -42,6 +42,7 @@ const ApiEnvelope = z.object({
 
 // Track daily quota from response headers; halt cleanly at the configured floor.
 let _remaining = Infinity;
+let _remainingSyncedMs = null; // when a response last reported _remaining
 // Per-minute burst budget (x-ratelimit-remaining header): pace, don't die.
 let _minuteRemaining = Infinity;
 
@@ -53,6 +54,7 @@ const _sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // when a burst still slips through as an errors.rateLimit response.
 async function _getPage(path, params) {
     for (let attempt = 0; ; attempt++) {
+        _remaining = dailyRemaining(_remaining, _remainingSyncedMs, Date.now());
         if (_remaining <= effective('APISPORTS_MIN_REMAINING')) {
             throw new Error(
                 `api-sports quota floor reached (${_remaining} requests remaining <= ${effective('APISPORTS_MIN_REMAINING')}). `
@@ -84,7 +86,10 @@ async function _getPage(path, params) {
             tries: 4, base: 1500, isRetryable: isRetryableApiError,
         });
         const rem = Number(res.headers?.['x-ratelimit-requests-remaining']);
-        if (Number.isFinite(rem)) _remaining = rem;
+        if (Number.isFinite(rem)) {
+            _remaining = rem;
+            _remainingSyncedMs = Date.now();
+        }
         const mrem = minuteRemaining(res.headers);
         if (mrem != null) _minuteRemaining = mrem;
         const data = ApiEnvelope.parse(res.data);

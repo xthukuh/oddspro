@@ -386,7 +386,7 @@ captured here is gone, so the capture runs every day.
 
 | Piece | What it does |
 |---|---|
-| `src/apisports.js#fetchBookmakerOdds` | `GET /odds?date=D&bookmaker=4` (paged, ~10 fixtures a page, ~75 pages on a busy Saturday) or `GET /odds?fixture=ID&bookmaker=4`; the normal `_getPage` quota floor and per-minute pacing (`src/db/rate-rules.js`) |
+| `src/apisports.js#fetchBookmakerOdds` | `GET /odds?date=D&bookmaker=4` (paged, ~10 fixtures a page, ~75 pages on a busy Saturday) or `GET /odds?fixture=ID&bookmaker=4`; the normal `_getPage` quota floor (the tracked count expires at 00:00 UTC, `dailyRemaining`) and per-minute pacing (`src/db/rate-rules.js`) |
 | `src/apisports-odds.js` (pure, zod) | `buildReferenceRows`: bet 1 Match Winner Home/Draw/Away to `1`/`X`/`2`, bet 5 Goals Over/Under at the 1.5 / 2.5 / 3.5 lines to `O 2.5`/`U 2.5` and so on; quarter and whole lines, halves and every other bet ignored; the API `update` stamp converted to EAT wall clock; one bad item skipped and counted, never thrown |
 | `src/reference-odds.js` | persistence, the kickoff freeze, the due moments, the shadow build and settle |
 | `reference_odds` (migration `20261018000001_reference_odds`) | one row per (fixture, bookmaker, market, upstream `update` stamp): `price`, `source_updated_at`, `captured_at`, `source` (full / due / cli); FK `ON DELETE CASCADE` to `fixtures` |
