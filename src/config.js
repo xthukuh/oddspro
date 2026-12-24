@@ -32,7 +32,8 @@ const EnvSchema = z.object({
     BETPAWA_BASE_URL: optionalStr(z.string().url().optional()),
     BETIKA_BASE_URL: optionalStr(z.string().url().optional()),
     // Collect Betika odds. Off by default (owner, 2026-12-24): its firewall
-    // refuses the scraper. See src/odds-providers.js.
+    // refuses the scraper. .env only, not an admin setting: while off, Betika
+    // is not offered anywhere. See src/db/provider-rules.js.
     ODDS_BETIKA_ENABLED: boolStr('0'),
     APISPORTS_MIN_REMAINING: z.coerce.number().int().min(0).default(5),
     // Days either side of today API-Football will serve by date. 1 = the Free

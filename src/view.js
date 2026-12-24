@@ -7,13 +7,14 @@
 // visual-vs-automated consumption gap: n8n and Claude read what the owner
 // sees, tip justifications and AI reviews included.
 import { queryRecords } from './db/records.js';
+import { PROVIDER_IDS } from './db/provider-rules.js';
 import { magicSortCached } from './magic.js';
 import {
     STRATEGIES, magicSortRows, scoreTip, safeSelection, sureBetsSelection,
 } from './db/magic-rules.js';
 import { dailySlipPayload } from './daily-slip.js';
 
-const DEFAULT_PROVIDER_ORDER = ['betpawa', 'betika'];
+const DEFAULT_PROVIDER_ORDER = PROVIDER_IDS;
 
 // The web's One-of-each: keep the highest-priority provider's row per
 // canonical fixture (games only a lower-priority provider carries survive).

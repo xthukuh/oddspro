@@ -1,3 +1,4 @@
+import { PROVIDER_IDS } from './db/provider-rules.js';
 import { db } from './db/connection.js';
 import { effective } from './settings.js';
 import {
@@ -8,7 +9,7 @@ import {
 
 // Correlation order matters: betpawa first (richer identifiers), betika last so
 // it can additionally score against betpawa records already linked to a fixture.
-const PROVIDER_ORDER = ['betpawa', 'betika'];
+const PROVIDER_ORDER = PROVIDER_IDS;
 
 // Require the best candidate to beat the runner-up by this much (ambiguity guard)
 const MIN_MARGIN = 0.05;
