@@ -230,6 +230,15 @@ UPDATE still runs; the error is rethrown afterwards so the run is still recorded
 Worst case is about 32 requests/day. `refetchFixtureIds`
 (`scripts/refetch-fixtures.js`) still uses `ids=` and only works on a paid plan.
 
+**Team history on the Free plan (2026-12-24).** Free refuses `/fixtures?team=&last=` and
+any season after 2024, so `fetchApisportsHistory` makes no requests there and history is
+the finished games stored by the daily `/fixtures?date=` fetches, which cover every team.
+Two rules keep those days complete: `planResultDates` fetches yesterday once after 03:00
+EAT (`RESULTS_CLOSE_HOUR_EAT`) whether or not it has stored fixtures, and `quotaFloor`
+(`src/db/rate-rules.js`) stops every per-fixture endpoint `DATE_LIST_RESERVE` (40) requests
+above the configured floor. Days already missed cannot be fetched again on Free.
+`history_fetched_at` stays NULL, so a paid plan resumes the per-team backfill.
+
 **Fixture lists respect the same window.** `fetchApisportsFixtures` skips a date outside
 `APISPORTS_DATE_WINDOW_DAYS` without a request and returns `skipped: true`. The full sweep
 covers today..+`AUTO_FULL_DAYS` for odds, but on Free only today and tomorrow get canonical

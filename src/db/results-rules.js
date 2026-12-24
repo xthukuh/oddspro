@@ -15,6 +15,9 @@
 //   - it was not fetched recently: RECENT_MINUTES for today/yesterday,
 //     OLD_MINUTES for older dates (stragglers that rarely change), and
 //   - at most MAX_DATES_PER_PASS dates per pass, newest first.
+// Plus one unconditional fetch: yesterday, once, after RESULTS_CLOSE_HOUR_EAT.
+// That closing fetch is what completes the day for EVERY team, so it also
+// covers a day that has no stored fixtures because it was never fetched.
 // Worst case is roughly 16 + 16 fetches a day for today/yesterday plus a few
 // for older stragglers, comfortably inside the cap next to the full sweep's
 // 4 fixture-list requests.
@@ -28,6 +31,9 @@ export const RESULTS_MAX_DATES_PER_PASS = 3;
 // 2026-12-04). Older dates are never planned: their requests can only fail, and
 // one failure used to abort the pass before the settle UPDATE ran.
 export const RESULTS_OLDEST_DAY_OFFSET = -1;
+// By 03:00 EAT every game that kicked off the day before is over, and the daily
+// quota has just reset (00:00 UTC).
+export const RESULTS_CLOSE_HOUR_EAT = 3;
 // Memo entries older than this are dropped (the refresh window is 7 days).
 export const RESULTS_MEMO_KEEP_DAYS = 8;
 
@@ -75,6 +81,8 @@ export function planResultDates({
     const oldest = oldestOffset == null ? null : shiftDay(today, oldestOffset);
     const memo = lastFetch && typeof lastFetch === 'object' ? lastFetch : {};
     const due = [];
+    const closeMs = Date.parse(`${today}T00:00:00+03:00`) + RESULTS_CLOSE_HOUR_EAT * 3_600_000;
+    if (yesterday != null && nowMs >= closeMs && !(Number(memo[yesterday]) >= closeMs)) due.push(yesterday);
     for (const row of rows || []) {
         const d = String(row?.d ?? '');
         if (!ISO_DAY.test(d) || !(Number(row.ripe) > 0)) continue;

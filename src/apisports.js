@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { effective } from './settings.js';
 import { _date, _dtime, _batch, _progress } from './utils.js';
 import { db } from './db/connection.js';
-import { dailyRemaining, minuteRemaining, msToNextMinute, shouldRetryRateLimit } from './db/rate-rules.js';
+import { dailyRemaining, minuteRemaining, msToNextMinute, quotaFloor, shouldRetryRateLimit } from './db/rate-rules.js';
 import { withRetry } from './db/retry-rules.js';
 import { isRetryableApiError } from './db/net-rules.js';
 import { buildEventRows } from './apisports-events.js';
@@ -55,9 +55,14 @@ const _sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function _getPage(path, params) {
     for (let attempt = 0; ; attempt++) {
         _remaining = dailyRemaining(_remaining, _remainingSyncedMs, Date.now());
-        if (_remaining <= effective('APISPORTS_MIN_REMAINING')) {
+        const floor = quotaFloor({
+            path, params,
+            floor: effective('APISPORTS_MIN_REMAINING'),
+            windowDays: effective('APISPORTS_DATE_WINDOW_DAYS'),
+        });
+        if (_remaining <= floor) {
             throw new Error(
-                `api-sports quota floor reached (${_remaining} requests remaining <= ${effective('APISPORTS_MIN_REMAINING')}). `
+                `api-sports quota floor reached (${_remaining} requests remaining <= ${floor}). `
                 + 'Run halted; progress so far is saved.'
             );
         }
@@ -533,6 +538,12 @@ export async function fetchApisportsStats() {
 // rolling-goals windows are complete regardless of how long the warehouse
 // has been sweeping. Fetch-once per fixture (fixtures.history_fetched_at):
 // <=3 requests each, ever, minus the per-run team dedupe.
+//
+// PAID PLAN ONLY. The Free plan refuses both the `last` parameter and the
+// current season ("try from 2022 to 2024", live 2026-12-24), so there the
+// history is what the daily `/fixtures?date=` fetches have stored: every team's
+// finished games, read locally by the snapshots and hot picks. The flag stays
+// NULL, so a paid plan later fills in what is still upcoming.
 export async function fetchApisportsHistory() {
     const targets = await db('fixtures as f')
         .whereNull('f.history_fetched_at')
@@ -540,6 +551,10 @@ export async function fetchApisportsHistory() {
         .whereRaw('EXISTS (SELECT 1 FROM matches m WHERE m.fixture_id = f.id)')
         .select('f.id', 'f.home_team_id', 'f.away_team_id');
     console.debug(`API-Football - ${targets.length} upcoming correlated fixtures need team history...`);
+    if (Number(effective('APISPORTS_DATE_WINDOW_DAYS')) > 0) {
+        console.debug('API-Football - Free plan: team history comes from the stored daily results, no requests made.');
+        return { fixtures: targets.length, saved: 0, local: true, quota_remaining: apisportsQuotaRemaining() };
+    }
     // Fetch a buffer beyond the vs-others window: pair meetings are discarded
     // from it, and the H2H window is served by the headtohead call anyway.
     const last = effective('PREMATCH_TEAM_WINDOW') + effective('PREMATCH_H2H_WINDOW');

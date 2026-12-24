@@ -60,7 +60,8 @@ test('garbage rows and memo values are ignored, not thrown on', () => {
     const rows = [null, { d: 'x', ripe: 3 }, { d: '2026-12-03', ripe: '2' }, { d: '2026-12-02', ripe: null }];
     const out = planResultDates({ rows, lastFetch: { '2026-12-03': 'nope' }, nowMs: NOW, today: '2026-12-04' });
     assert.deepEqual(out, ['2026-12-03']);
-    assert.deepEqual(planResultDates({ rows: undefined, lastFetch: undefined, nowMs: NOW, today: '2026-12-04' }), []);
+    // no usable rows: only yesterday's closing fetch remains
+    assert.deepEqual(planResultDates({ rows: undefined, lastFetch: undefined, nowMs: NOW, today: '2026-12-04' }), ['2026-12-03']);
 });
 
 test('nextResultsMemo stamps fetched dates and prunes past the keep window', () => {
@@ -78,4 +79,14 @@ test('apisportsDateAllowed: Free window is yesterday..tomorrow, 0 means no limit
     assert.equal(apisportsDateAllowed('2026-12-31', today, 0), true);
     assert.equal(apisportsDateAllowed('2026-12-31', today, null), true);
     assert.equal(apisportsDateAllowed('2027-01-01', '2026-12-31', 1), true); // year edge
+});
+
+test('yesterday gets one closing fetch after 03:00 EAT, even with nothing stored', () => {
+    const at = hhmm => Date.parse(`2026-12-04T${hhmm}:00+03:00`);
+    const plan = (nowMs, lastFetch) => planResultDates({ rows: [], lastFetch, nowMs, today: '2026-12-04' });
+    assert.deepEqual(plan(at('02:59'), {}), []);
+    assert.deepEqual(plan(at('03:00'), {}), ['2026-12-03']);
+    // fetched before the day was over: still due; fetched after: done
+    assert.deepEqual(plan(at('03:10'), { '2026-12-03': at('01:30') }), ['2026-12-03']);
+    assert.deepEqual(plan(at('09:00'), { '2026-12-03': at('03:10') }), []);
 });

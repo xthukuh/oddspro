@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     dailyRemaining, minuteRemaining, msToNextMinute, isRateLimitError, shouldRetryRateLimit,
+    quotaFloor, DATE_LIST_RESERVE,
 } from '../src/db/rate-rules.js';
 
 // The exact live error that killed a history backfill (2026-07-09)
@@ -59,4 +60,12 @@ test('dailyRemaining: a count from an earlier UTC day never holds the floor', ()
     assert.equal(dailyRemaining(13, synced, Date.parse('2026-12-23T23:59:59Z')), 13);
     assert.equal(dailyRemaining(13, synced, Date.parse('2026-12-24T00:00:00Z')), Infinity);
     assert.equal(dailyRemaining(Infinity, null, synced), Infinity);
+});
+
+test('quotaFloor keeps a reserve for date lists on the Free plan only', () => {
+    const f = (path, params, windowDays) => quotaFloor({ path, params, floor: 20, windowDays });
+    assert.equal(f('/fixtures', { date: '2026-12-24' }, 1), 20);
+    assert.equal(f('/fixtures/statistics', { fixture: 1 }, 1), 20 + DATE_LIST_RESERVE);
+    assert.equal(f('/odds', { date: '2026-12-24' }, 1), 20 + DATE_LIST_RESERVE);
+    assert.equal(f('/fixtures/statistics', { fixture: 1 }, 0), 20);
 });
