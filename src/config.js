@@ -327,6 +327,9 @@ const EnvSchema = z.object({
     // (keeps alerting) past MAX_RESTART_ATTEMPTS (5, src/db/watchdog-rules.js)
     // consecutive stale runs.
     WATCHDOG_RESTART_COOLDOWN_MINUTES: z.coerce.number().min(0).default(30),
+    // SMS on a sustained stale streak. Off by default (owner, 2026-12-24):
+    // restarts and logs/watchdog.log are unaffected.
+    WATCHDOG_ALERT_SMS: boolStr('0'),
     // Daily production health snapshot (src/health.js, writer instance only):
     // one row per EAT day in health_snapshots at or after this EAT time,
     // readable via GET /api/admin/health/ledger|latest. ''/off disables. The
@@ -334,7 +337,9 @@ const EnvSchema = z.object({
     // is normally done by then.
     HEALTH_SNAPSHOT_AT: z.string().default('13:20'),
     // One SMS on a RED snapshot (to OPS_ALERT_PHONE, else the active admin).
-    HEALTH_SNAPSHOT_SMS: boolStr('1'),
+    // Off by default (owner, 2026-12-24); the RED verdict is still recorded.
+    // The host cron script reads the .env/default value, not the admin override.
+    HEALTH_SNAPSHOT_SMS: boolStr('0'),
     // Optional RED-alert recipient for the health snapshot (in-app and the
     // host cron script alike); blank = the active admin user's phone. Read
     // for the send only, never stored in a snapshot.
