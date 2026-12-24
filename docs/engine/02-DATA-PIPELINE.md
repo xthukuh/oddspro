@@ -134,6 +134,12 @@ irreplaceable BetPawa odds, unfixed the whole time in the other provider. `dataP
 end-of-data (confirmed live, no ambiguity there unlike BetPawa), anything else is malformed
 - and Betika's pager now gets the same bounded retry the other two clients have.
 
+**Provider block (2026-12-24).** `src/db/block-rules.js`: when Betika answers with
+Cloudflare's block page, `src/betika.js` sends nothing more for 24 h, then one request
+checks again. The pause is `meta.betika_block` (`{ until }`), so restarts keep it; the
+first success clears it. Skipped passes still report `betika odds` as failed, with the
+next check time. An ordinary 403 without the block page keeps its bounded retry.
+
 Both providers' per-match detail fetch (the `_batch` loop) is now individually try/caught:
 a single match's failure is logged (`[betpawa]`/`[betika] detail fetch failed for match
 <id>: <reason>`) and skipped rather than rejecting the whole `_batch` and discarding every

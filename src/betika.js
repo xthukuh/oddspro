@@ -3,6 +3,8 @@ import { _date, _dtime, _batch, _progress } from './utils.js';
 import { withRetry } from './db/retry-rules.js';
 import { isRetryableApiError } from './db/net-rules.js';
 import { dataPageOutcome } from './db/collector-rules.js';
+import { createBlockGate, isBlockPage } from './db/block-rules.js';
+import { getMeta, setMeta } from './meta.js';
 
 // Get axios client instance
 const BetikaClient = axios.create({
@@ -27,6 +29,28 @@ const BetikaClient = axios.create({
     },
     timeout: 30_000,
 });
+
+// Betika's firewall has refused this client since 2026-12-11. On its block page
+// every Betika request stops for 24h, then one request checks again; nothing is
+// sent in between. The pause lives in `meta.betika_block`.
+const blockGate = createBlockGate({
+    provider: 'Betika',
+    load: () => getMeta('betika_block'),
+    save: v => setMeta('betika_block', v),
+});
+BetikaClient.interceptors.request.use(async cfg => {
+    await blockGate.check();
+    return cfg;
+});
+BetikaClient.interceptors.response.use(
+    async res => {
+        await blockGate.clear();
+        return res;
+    },
+    async err => {
+        throw isBlockPage(err?.response) ? await blockGate.record() : err;
+    },
+);
 
 
 // Parse game details to standard structure
