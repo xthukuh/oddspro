@@ -28,6 +28,20 @@ export function dailyRemaining(remaining, syncedMs, nowMs) {
     return syncedMs != null && day(nowMs) > day(syncedMs) ? Infinity : remaining;
 }
 
+// Requests a day kept back for `/fixtures?date=` on the Free plan (100 a day).
+// One such request returns every team's results for a day, so it is what keeps
+// scores and team history complete. The per-fixture endpoints (statistics,
+// lineups, events, predictions, standings, odds) cost 1-3 requests a game and
+// used to spend the whole day's quota before the day's results were in.
+export const DATE_LIST_RESERVE = 40;
+
+// The quota floor for one request: the configured floor, plus the reserve for
+// anything that is not a date list. windowDays 0/null = paid plan, no reserve.
+export function quotaFloor({ path, params, floor, windowDays }) {
+    const isDateList = path === '/fixtures' && !!params?.date;
+    return !isDateList && Number(windowDays) > 0 ? floor + DATE_LIST_RESERVE : floor;
+}
+
 // How long to sleep to land in the NEXT minute window (the budget resets on
 // the minute), padded so a clock-skewed server still sees the new window.
 export function msToNextMinute(now, padMs = 1000) {
