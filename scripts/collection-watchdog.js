@@ -115,6 +115,10 @@ function touchRestartFile(reason) {
 // itself - SMS_ENABLED=0 already makes sendSms a console-log no-op (see
 // src/sms/index.js), which is fine and not an error.
 async function escalate(minutes) {
+    if (!effective('WATCHDOG_ALERT_SMS')) {
+        _log('escalation: SMS alerts are off (WATCHDOG_ALERT_SMS)');
+        return;
+    }
     try {
         const admin = await db('users').where({ role: 'admin', is_active: 1 }).orderBy('id').select('phone').first();
         if (!admin?.phone) {

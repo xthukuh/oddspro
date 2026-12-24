@@ -135,8 +135,12 @@ function renderTxt(R, snap) {
     return L.join('\n') + '\n';
 }
 
+// HEALTH_SNAPSHOT_SMS is read from .env/defaults here (this script never loads
+// the Admin -> Settings overrides); it is off by default.
 async function escalate(R, snap, adminPhone) {
     if (snap.verdict !== 'RED') return;
+    const { config } = await import(`${APP_ROOT}/src/config.js`);
+    if (!config.HEALTH_SNAPSHOT_SMS) return;
     const to = R.pickAlertPhone(process.env.OPS_ALERT_PHONE, adminPhone);
     if (!to) {
         snap.reasons.push('no_alert_phone');

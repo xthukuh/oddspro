@@ -19,7 +19,7 @@ Only correlated records are visualized. Architecture details live in `CLAUDE.md`
 
 - **API-Football** - root data provider via REST API *[v3.9.3](https://www.api-football.com/documentation-v3)* service. Credentials can be found in the `.env` file.
 
-- **[BetPawa](https://betpawa.co.ke)** - Bookmaker 1, odds market data provider via undocumented public API data scraping *(see `./src/betpawa.js`)*.
+- **[BetPawa](https://ke.betpawa.com)** - Bookmaker 1, odds market data provider via undocumented public API data scraping *(see `./src/betpawa.js`)*.
 - **[Betika](https://betika.com)** - Bookmaker 2, odds market data provider via undocumented public API data scraping *(see `./src/betika.js`)*.
 
 ## Setup

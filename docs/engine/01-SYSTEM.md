@@ -585,7 +585,8 @@ with reason `snapshot_error` (plus `timeout:120s`) and the error text, so a blin
 recorded rather than skipped. Only a failed INSERT is retried: 15 min apart, at most 3 times a
 day. Nothing throws into the timer.
 
-**Alerting.** On RED, one SMS through `sendSms` when `HEALTH_SNAPSHOT_SMS` is on, to
+**Alerting.** On RED, one SMS through `sendSms` when `HEALTH_SNAPSHOT_SMS` is on (off by default since
+2026-12-24), to
 `OPS_ALERT_PHONE` (`.env`, optional) or else the active admin user's phone. The phone is read
 for the send only and never enters a payload. While the host cron is also installed, a RED day
 can alert twice; turn one of them off.
@@ -916,9 +917,9 @@ cache.
 | `ODDS_HISTORY_ENABLED` / `ODDS_TARGET_MAX_LAG_MINUTES` | on / 15 | the odds change log, observation ledger and target snapshots (chapter 02); a target last looked at further back than the tolerance is stored `lagged` |
 | `ODDS_DUE_ENABLED` / `ODDS_DUE_LEAD_MINUTES` / `ODDS_DUE_MAX_PER_TICK` / `ODDS_DUE_DURING_SWEEP` | on / 5 / 40 / on | the due-queue lane (below); the last lets it run during the sweep's allow-listed enrichment steps |
 | `REFERENCE_ODDS_ENABLED` | on | Pinnacle reference capture (sweep today..+2, T-3h / T-1h on the writer tick) and the Sharp-anchored Pick shadow (chapters 02, 05); not a regime knob |
-| `WATCHDOG_STALE_MINUTES` / `WATCHDOG_QUIET_STALE_MINUTES` / `WATCHDOG_ALERT_AFTER` / `WATCHDOG_RESTART_COOLDOWN_MINUTES` | 45 / 240 / 3 / 30 | `scripts/collection-watchdog.js`: stale floors (busy slate / quiet slate), SMS after N consecutive stale runs, one restart per cooldown |
+| `WATCHDOG_STALE_MINUTES` / `WATCHDOG_QUIET_STALE_MINUTES` / `WATCHDOG_ALERT_AFTER` / `WATCHDOG_RESTART_COOLDOWN_MINUTES` / `WATCHDOG_ALERT_SMS` | 45 / 240 / 3 / 30 / off | `scripts/collection-watchdog.js`: stale floors (busy slate / quiet slate), escalation after N consecutive stale runs (an SMS only when `WATCHDOG_ALERT_SMS` is on), one restart per cooldown |
 | `WATCHDOG_FULL_SWEEP_GRACE_MINUTES` | 480 | the watchdog reports `busy` (no restart, no SMS) while the writer's `job_state` meta beacon (`src/auto-refresh.js#startJob`, cleared when the job ends) shows a full sweep younger than this; past it a dead writer trips `stale` as before |
-| `HEALTH_SNAPSHOT_AT` / `HEALTH_SNAPSHOT_SMS` | `13:20` EAT / on | the daily health snapshot (`src/health.js`): EAT time, `off`/blank disables; one SMS on RED. `OPS_ALERT_PHONE` (`.env`, optional) overrides the admin phone as the alert recipient |
+| `HEALTH_SNAPSHOT_AT` / `HEALTH_SNAPSHOT_SMS` | `13:20` EAT / off | the daily health snapshot (`src/health.js`): EAT time, `off`/blank disables; one SMS on RED. `OPS_ALERT_PHONE` (`.env`, optional) overrides the admin phone as the alert recipient |
 | `WARM_ENABLED` / `WARM_DATES_BACK` / `WARM_DATES_AHEAD` / `WARM_MAX_AGE_MINUTES` | on / 1 / 2 / 5 | the warm keeper (keep the age under the 10-minute memo TTL) |
 
 **Deploy and ops (opt-in, off by default):** `MIGRATE_ON_BOOT` makes the server self-run

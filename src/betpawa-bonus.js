@@ -1,5 +1,5 @@
 // BetPawa's live Win Bonus configuration (Sharp 4x card, 2026-10-15), in
-// its own module so the Sharp card depends on nothing else in the scraper.
+// its own module; the only thing it shares with the scraper is the site origin.
 // BetPawa serves it in its public brand data; reading it per build means a
 // change on their side (give-back share, leg caps) reaches the card with no
 // code edit. Returns the shape of BETPAWA_KE_BONUS
@@ -7,8 +7,9 @@
 // fails - callers fall back to the verified constants.
 import axios from 'axios';
 import { z } from 'zod';
+import { BETPAWA_SITE } from './betpawa.js';
 
-const BRAND_DATA_URL = 'https://www.betpawa.co.ke/api/preference/v1/brand-component-data?language=en';
+const BRAND_DATA_URL = `${BETPAWA_SITE}/api/preference/v1/brand-component-data?language=en`;
 const HEADERS = {
     Accept: 'application/json',
     'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',

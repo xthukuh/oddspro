@@ -4,14 +4,19 @@ import { withRetry } from './db/retry-rules.js';
 import { isRetryableApiError } from './db/net-rules.js';
 import { listPageOutcome, listPageDone, betpawaHandicap } from './db/collector-rules.js';
 
+// BetPawa Kenya's site origin. Moved from www.betpawa.co.ke in December 2026
+// (KeNIC took the .co.ke name off the registry; betpawa.ke redirects here).
+// Everything BetPawa-facing derives from this one constant.
+export const BETPAWA_SITE = 'https://ke.betpawa.com';
+
 // Get axios client instance
 const BetpawaClient = axios.create({
-    baseURL: process?.env?.BETPAWA_BASE_URL ?? 'https://www.betpawa.co.ke/api/sportsbook/v4',
+    baseURL: process?.env?.BETPAWA_BASE_URL ?? `${BETPAWA_SITE}/api/sportsbook/v4`,
     headers: {
         Accept: 'application/json',
         devicetype: 'web',
         dnt: 1,
-        referer: 'https://www.betpawa.co.ke/events?marketId=1X2&categoryId=2&day=tomorrow',
+        referer: `${BETPAWA_SITE}/events?marketId=1X2&categoryId=2&day=tomorrow`,
         'sec-ch-ua': '"Chromium";v="134", "Not:A-Brand";v="24", "Google Chrome";v="134"',
         'sec-ch-ua-mobile': "?0",
         'sec-ch-ua-platform': '"Windows"',
@@ -107,7 +112,7 @@ function parseBetpawaGame(game) {
 
     // populate result
     result.match_id = (v = Number(game.id));
-    result.match_url = `https://www.betpawa.co.ke/event/${v}?filter=all`;
+    result.match_url = `${BETPAWA_SITE}/event/${v}?filter=all`;
     result.start_time = _dtime(game.startTime).substring(0, 16); // YYYY-MM-DD HH:mm
     result.home_team_id = home.id;
     result.home_team_name = home.name;
@@ -135,7 +140,7 @@ function parseBetpawaGame(game) {
 // isolate it per match. `timeout` (ms) overrides the client default for the
 // due-queue's short bounded fetches.
 export async function fetchBetpawaGame(id, { timeout } = {}) {
-    const { data } = await BetpawaClient.get('https://www.betpawa.co.ke/api/sportsbook/v4/events/' + id,
+    const { data } = await BetpawaClient.get('/events/' + id,
         timeout ? { timeout } : undefined);
     return parseBetpawaGame(data);
 }
